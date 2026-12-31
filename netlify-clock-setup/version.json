@@ -1,0 +1,4 @@
+{
+  "version": "1.0.0",
+  "bin": "https://REPLACE-AFTER-DEPLOY.netlify.app/frimware.bin"
+}

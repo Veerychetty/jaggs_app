@@ -1,0 +1,18 @@
+# Connect this repository to Netlify. Publish the C5 control site.
+[build]
+  publish = "netlify-clock-setup"
+  command = "echo Static JAGGS control site"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "no-referrer"
+    Permissions-Policy = "bluetooth=(self), geolocation=(self)"
+
+[[headers]]
+  for = "/version.json"
+  [headers.values]
+    Content-Type = "application/json"
+    Cache-Control = "public, max-age=30"
+    Access-Control-Allow-Origin = "*"

@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#090c18" />
+  <title>JAGGS Clock Control</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="header">
+    <div>
+      <h1><span>JAGGS</span> Clock</h1>
+      <p>Netlify web control · Bluetooth nearby · Wi-Fi weather online</p>
+    </div>
+    <div class="chip" id="connChip">Not connected</div>
+  </header>
+
+  <div id="iosWarn" class="banner warn hidden">
+    iPhone browsers cannot use Web Bluetooth. Open this site in <b>Chrome on Android</b> or Chrome/Edge on a computer.
+  </div>
+  <div id="bleWarn" class="banner warn hidden">
+    This browser has no Web Bluetooth. Use Chrome or Edge, then press Connect.
+  </div>
+  <div class="banner info">
+    Keep the phone near the clock. Enter the 6-digit OLED passkey when the browser asks to pair.
+    Online clocks fetch weather themselves. Offline clocks get weather from this page while it stays open.
+  </div>
+
+  <nav class="tabs">
+    <button type="button" data-tab="connect" class="active">Connect</button>
+    <button type="button" data-tab="setup">Setup</button>
+    <button type="button" data-tab="control">Control</button>
+    <button type="button" data-tab="alarms">Alarms</button>
+    <button type="button" data-tab="weather">Weather</button>
+  </nav>
+
+  <section class="panel" data-panel="connect">
+    <h2>1. Connect nearby clock</h2>
+    <p class="hint">Clock name looks like <b>JAGGS-ED1748</b>. Stand close, then choose it in the Bluetooth list.</p>
+    <button type="button" id="btnConnect">Connect Bluetooth</button>
+    <button type="button" class="secondary" id="btnDisconnect" disabled>Disconnect</button>
+    <p class="hint" id="helloLine">Waiting for HELLO from the clock.</p>
+  </section>
+
+  <section class="panel hidden" data-panel="setup">
+    <h2>2. Setup</h2>
+    <label for="mode">Operating mode</label>
+    <select id="mode">
+      <option value="ADAPTIVE">Adaptive — phone then Wi-Fi</option>
+      <option value="NETWORK">Online — clock Wi-Fi weather</option>
+      <option value="COMPANION">Offline — this page sends weather</option>
+      <option value="OFFLINE">Cache only — no live weather</option>
+    </select>
+    <label for="displayName">Display name</label>
+    <input id="displayName" maxlength="31" placeholder="Jaggs" />
+    <div class="two">
+      <div>
+        <label for="ssid">Home Wi-Fi name</label>
+        <input id="ssid" maxlength="32" placeholder="2.4 GHz network" />
+      </div>
+      <div>
+        <label for="password">Wi-Fi password</label>
+        <input id="password" type="password" maxlength="64" autocomplete="new-password" />
+      </div>
+    </div>
+    <div class="two">
+      <div>
+        <label for="lat">Latitude</label>
+        <input id="lat" type="number" step="any" value="13.0827" />
+      </div>
+      <div>
+        <label for="lon">Longitude</label>
+        <input id="lon" type="number" step="any" value="80.2707" />
+      </div>
+    </div>
+    <label for="city">City</label>
+    <input id="city" maxlength="47" value="Chennai" />
+    <label for="apiKey">Open-Meteo customer API key</label>
+    <input id="apiKey" maxlength="96" autocomplete="off" placeholder="Paste the key from open-meteo.com" />
+    <p class="hint">The key stays on this browser and is sent only to the clock. Online mode uses it every 10 minutes.</p>
+    <button type="button" id="btnGps" class="secondary">Use phone GPS</button>
+    <button type="button" id="btnSetup" disabled>Send setup to clock</button>
+  </section>
+
+  <section class="panel hidden" data-panel="control">
+    <h2>3. Live control</h2>
+    <div class="status-grid" id="statusGrid"></div>
+    <button type="button" class="secondary" id="btnRefresh" disabled>Refresh status</button>
+    <label for="liveMode">Change mode</label>
+    <select id="liveMode">
+      <option value="ADAPTIVE">Adaptive</option>
+      <option value="NETWORK">Online Wi-Fi</option>
+      <option value="COMPANION">Offline phone</option>
+      <option value="OFFLINE">Cache only</option>
+    </select>
+    <button type="button" id="btnMode" disabled>Apply mode</button>
+    <label for="matrix">Matrix screen</label>
+    <select id="matrix">
+      <option value="clock">Clock</option>
+      <option value="weather">Weather</option>
+      <option value="quote">Quotes</option>
+      <option value="emoji">Emoji</option>
+      <option value="date">Date</option>
+      <option value="both">Auto rotate</option>
+    </select>
+    <button type="button" id="btnMatrix" disabled>Set matrix</button>
+    <label for="brightness">Manual brightness 0–15</label>
+    <input id="brightness" type="range" min="0" max="15" value="8" />
+    <button type="button" id="btnBright" disabled>Set brightness</button>
+    <button type="button" class="secondary" id="btnTime" disabled>Sync time from this device</button>
+  </section>
+
+  <section class="panel hidden" data-panel="alarms">
+    <h2>4. Alarms</h2>
+    <label for="alarmId">Alarm slot</label>
+    <select id="alarmId">
+      <option value="0">Alarm 1</option>
+      <option value="1">Alarm 2</option>
+      <option value="2">Alarm 3</option>
+    </select>
+    <label><input id="alarmOn" type="checkbox" style="width:auto;min-height:0" checked /> Enable alarm</label>
+    <div class="two">
+      <div>
+        <label for="alarmHour">Hour</label>
+        <input id="alarmHour" type="number" min="0" max="23" value="7" />
+      </div>
+      <div>
+        <label for="alarmMinute">Minute</label>
+        <input id="alarmMinute" type="number" min="0" max="59" value="0" />
+      </div>
+    </div>
+    <label for="alarmRepeat">Repeat</label>
+    <select id="alarmRepeat">
+      <option value="127">Every day</option>
+      <option value="62">Weekdays</option>
+      <option value="65">Weekends</option>
+    </select>
+    <button type="button" id="btnAlarmSave" disabled>Save alarm</button>
+    <button type="button" class="danger" id="btnAlarmDel" disabled>Delete alarm</button>
+    <p class="hint" id="alarmList">Connect to read the clock alarms.</p>
+  </section>
+
+  <section class="panel hidden" data-panel="weather">
+    <h2>5. Weather</h2>
+    <p class="hint">Online: the clock fetches Open-Meteo itself. Offline: this page fetches weather and sends it over Bluetooth.</p>
+    <div class="status-grid" id="weatherGrid"></div>
+    <button type="button" id="btnPreviewWeather" class="secondary">Preview Open-Meteo</button>
+    <button type="button" id="btnPushWeather" disabled>Send weather to clock now</button>
+    <button type="button" id="btnPushQuote" class="secondary" disabled>Send a short quote</button>
+    <label for="quoteText">Quote text</label>
+    <input id="quoteText" maxlength="120" value="Stay strong and keep moving." />
+    <p class="hint">Offline mode needs this page open. The clock asks for fresh weather about every few seconds.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Local clock page</h2>
+    <p class="hint">If Bluetooth is unavailable, hold MODE for 5 seconds, join the clock setup Wi-Fi, then open <a href="http://192.168.4.1" style="color:#a794ff">http://192.168.4.1</a>.</p>
+  </section>
+
+  <div id="log">Ready. Deploy this folder from git to Netlify, then open the HTTPS site.</div>
+  <div id="toast" role="status"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

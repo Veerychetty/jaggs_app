@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f1419" />
+  <title>Jaggs Clock — Connect</title>
+  <style>
+    :root {
+      --bg: #0f1419; --card: #1a2332; --border: #2d3a4f;
+      --text: #e7ecf3; --muted: #8b9cb3; --accent: #4dabf7;
+      --ok: #51cf66; --err: #ff6b6b; --warn: #fcc419;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg); color: var(--text); margin: 0;
+      padding-bottom: calc(24px + env(safe-area-inset-bottom));
+      font-size: 16px; line-height: 1.45;
+    }
+    header {
+      padding: 16px; padding-top: calc(16px + env(safe-area-inset-top));
+      border-bottom: 1px solid var(--border);
+      background: #0f1419;
+    }
+    header h1 { margin: 0; font-size: 1.2rem; }
+    header p { margin: 6px 0 0; color: var(--muted); font-size: 0.85rem; }
+    main { padding: 16px; max-width: 480px; margin: 0 auto; }
+    .box {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px; margin-bottom: 14px;
+    }
+    .num {
+      display: inline-block; background: var(--accent); color: #051018;
+      font-weight: 800; width: 26px; height: 26px; line-height: 26px;
+      text-align: center; border-radius: 50%; font-size: 0.85rem; margin-right: 8px;
+    }
+    h2 { font-size: 1rem; margin: 0 0 10px; display: flex; align-items: center; }
+    .hint { color: var(--muted); font-size: 0.85rem; margin: 0 0 12px; }
+    label { display: block; font-size: 0.75rem; color: var(--muted); margin: 10px 0 4px; font-weight: 600; }
+    input, select {
+      width: 100%; padding: 14px; border-radius: 10px;
+      border: 1px solid var(--border); background: #0d1117; color: var(--text); font-size: 16px;
+    }
+    button {
+      width: 100%; margin-top: 10px; padding: 16px; border: none; border-radius: 12px;
+      background: var(--accent); color: #051018; font-weight: 800; font-size: 1rem;
+    }
+    button.sec { background: transparent; border: 2px solid var(--accent); color: var(--accent); }
+    button.ghost { background: #243044; color: var(--text); font-weight: 600; font-size: 0.9rem; padding: 12px; }
+    button:disabled { opacity: 0.4; }
+    .banner { padding: 12px; border-radius: 10px; font-size: 0.85rem; margin-bottom: 14px; }
+    .warn { background: #3d3200; color: var(--warn); border: 1px solid #665c00; }
+    .info { background: #152638; color: var(--accent); border: 1px solid var(--border); }
+    .ok { color: var(--ok); } .bad { color: var(--err); }
+    .log {
+      margin-top: 10px; padding: 10px; background: #0d1117; border-radius: 8px;
+      font-family: monospace; font-size: 0.75rem; max-height: 160px; overflow-y: auto;
+      white-space: pre-wrap; border: 1px solid var(--border);
+    }
+    .preview { padding: 10px; background: #0d1117; border-radius: 8px; margin-top: 8px; font-size: 0.9rem; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .status { font-size: 0.85rem; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Jaggs Clock</h1>
+    <p>Connect once → show your name on LED → weather & quotes run automatically</p>
+  </header>
+
+  <main>
+    <div id="iosWarn" class="banner warn" hidden>
+      iPhone: use the Zion Jaggs app for Bluetooth. This page works best on <b>Chrome Android</b>.
+    </div>
+    <div class="banner warn">
+      <b>Friend method (correct):</b> After Wi‑Fi, open the <b>ESP32 local server</b> in Chrome:<br/>
+      <code>http://IP-on-OLED/</code> (same hotspot as the clock).<br/>
+      Type name → LED, send location → weather, fetch quotes there.<br/>
+      Netlify cannot control the clock live (HTTPS page blocked from calling local HTTP).
+    </div>
+    <div class="banner info">
+      Flow: BLE only to send Wi‑Fi once → clock shows IP → open that IP on phone → control from ESP32 page.
+      Upload latest <code>frimware_jaggs.ino</code> first (adds local server).
+    </div>
+
+    <!-- OTA HOST (friend method) -->
+    <div class="box">
+      <h2><span class="num">0</span> Firmware host (OTA)</h2>
+      <p class="hint">Same idea as your friend: host <code>version.json</code> + <code>frimware.bin</code> on this site. Do <b>not</b> use a GitHub <code>/blob/</code> link — that is an HTML page, not the binary.</p>
+      <div class="preview" id="otaLinks">Loading OTA links…</div>
+      <p class="hint">In Arduino: Tools → Flash size / Huge APP, then upload via USB once. Or set firmware <code>GITHUB_VERSION_URL</code> to the version.json link below after Netlify deploy.</p>
+      <a id="dlBin" href="/frimware.bin" download style="color:var(--accent)">Download frimware.bin (~1.8 MB)</a>
+    </div>
+
+    <!-- STEP 1 CONNECT -->
+    <div class="box">
+      <h2><span class="num">1</span> Connect Bluetooth</h2>
+      <p class="hint">Clock shows <b>BLE SETUP</b> or name <b>Jaggs Clock</b> / <b>esp32</b>. Stand close.</p>
+      <button type="button" id="btnConnect" onclick="connectBle()">Connect to clock</button>
+      <p class="status" id="bleStatus">Not connected</p>
+    </div>
+
+    <!-- STEP 2 NAME ON LED (like your friend's site) -->
+    <div class="box">
+      <h2><span class="num">2</span> Your name on the LED</h2>
+      <p class="hint">Type your name → scrolls on the <b>top LED matrix</b> (same as your friend’s demo).</p>
+      <label>Your name</label>
+      <input id="yourName" placeholder="e.g. Kalai" autocomplete="name" />
+      <button type="button" id="btnName" onclick="sendName()" disabled>Show on LED matrix</button>
+      <p class="hint">Needs updated firmware with <code>DISPLAY_TEXT_SET</code>. Re-upload <code>frimware_jaggs.ino</code> once.</p>
+    </div>
+
+    <!-- STEP 3 WIFI SETUP -->
+    <div class="box">
+      <h2><span class="num">3</span> Wi‑Fi setup (one time)</h2>
+      <p class="hint">Phone hotspot — <b>2.4 GHz</b>. After this, clock fetches weather & quotes alone.</p>
+      <label>Hotspot name (SSID)</label>
+      <input id="ssid" placeholder="Your hotspot name" />
+      <label>Hotspot password</label>
+      <input id="password" type="password" placeholder="Password" />
+      <div class="grid2">
+        <div>
+          <label>Latitude</label>
+          <input id="lat" type="number" step="0.0001" value="13.0827" />
+        </div>
+        <div>
+          <label>Longitude</label>
+          <input id="lon" type="number" step="0.0001" value="80.2707" />
+        </div>
+      </div>
+      <label>City</label>
+      <input id="city" value="Chennai" />
+      <button type="button" id="btnSetup" onclick="sendFullSetup()" disabled>Send Wi‑Fi + location + quotes</button>
+      <p class="hint">After send, OLED shows <b>Local server</b> + IP. Open <code>http://THAT-IP/</code> on phone (same hotspot) — that is your friend’s method.</p>
+    </div>
+
+    <!-- STEP 4 TEST APIS (auto) -->
+    <div class="box">
+      <h2><span class="num">4</span> Internet test (auto)</h2>
+      <p class="hint">Same URLs the clock uses after Wi‑Fi is set.</p>
+      <label>Quote type</label>
+      <select id="quoteType"><option>Verse</option><option>Motivation</option></select>
+      <button type="button" class="ghost" onclick="runApiTests()">Refresh tests</button>
+      <div id="apiResult" class="preview">Loading…</div>
+      <button type="button" id="btnQuote" class="sec" onclick="sendQuoteToClock()" disabled>
+        Tell clock to fetch this quote
+      </button>
+    </div>
+
+    <div class="log" id="log">Ready.</div>
+  </main>
+
+  <script>
+    const SHEET = 'https://script.google.com/macros/s/AKfycbwBWz1MpMCAphR7V8ALaK03EhXKGXxRcc6M4NbAIthp-V4CMbFerf83wx-9vFzvAF9ebg/exec';
+    const BLE_SVC = '12345678-1234-1234-1234-123456789001';
+    const BLE_RX = '87654321-4321-4321-4321-210987654321';
+    let bleRx = null;
+    let lastQuote = '';
+
+    const logEl = document.getElementById('log');
+    function log(m) {
+      logEl.textContent = new Date().toLocaleTimeString() + ' ' + m + '\n' + logEl.textContent;
+    }
+
+    function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+    async function writeJson(obj) {
+      const data = new TextEncoder().encode(JSON.stringify(obj) + '\n');
+      for (let i = 0; i < data.length; i += 180) {
+        await bleRx.writeValue(data.slice(i, i + 180));
+        await sleep(50);
+      }
+    }
+
+    async function connectBle() {
+      if (!navigator.bluetooth) {
+        alert('Use Chrome on Android for Bluetooth.');
+        return;
+      }
+      try {
+        const dev = await navigator.bluetooth.requestDevice({
+          filters: [{ namePrefix: 'Jaggs' }, { namePrefix: 'esp32' }, { namePrefix: 'ESP32' }],
+          optionalServices: [BLE_SVC],
+        });
+        log('Connecting…');
+        const srv = await (await dev.gatt.connect()).getPrimaryService(BLE_SVC);
+        bleRx = await srv.getCharacteristic(BLE_RX);
+        document.getElementById('bleStatus').innerHTML = '<span class="ok">Connected: ' + (dev.name || 'clock') + '</span>';
+        ['btnName', 'btnSetup', 'btnQuote'].forEach(id => document.getElementById(id).disabled = false);
+        log('Connected — try your name on LED first!');
+        dev.addEventListener('gattserverdisconnected', () => {
+          bleRx = null;
+          document.getElementById('bleStatus').textContent = 'Disconnected';
+          ['btnName', 'btnSetup', 'btnQuote'].forEach(id => document.getElementById(id).disabled = true);
+        });
+      } catch (e) {
+        log('BLE: ' + e.message);
+        alert(e.message);
+      }
+    }
+
+    async function sendName() {
+      const text = document.getElementById('yourName').value.trim();
+      if (!text) { alert('Type your name'); return; }
+      try {
+        await writeJson({ cmd: 'DISPLAY_TEXT_SET', payload: { text: 'Hello ' + text + '!' } });
+        log('Name sent → look at TOP LED matrix');
+        alert('Sent! Watch the top LED matrix scroll your name.');
+      } catch (e) {
+        log('Name fail: ' + e.message);
+        alert(e.message);
+      }
+    }
+
+    function setupSteps() {
+      const ssid = document.getElementById('ssid').value.trim();
+      if (!ssid) throw new Error('Enter hotspot SSID');
+      return [
+        { cmd: 'BLE_PAIR', payload: { clock_id: 'ZJ-001', pair_token: '123456' } },
+        { cmd: 'WIFI_SET', payload: { ssid, password: document.getElementById('password').value } },
+        { cmd: 'LOCATION_SET', payload: {
+          city: document.getElementById('city').value.trim() || 'Chennai',
+          latitude: parseFloat(document.getElementById('lat').value) || 13.0827,
+          longitude: parseFloat(document.getElementById('lon').value) || 80.2707,
+          timezone: 'Asia/Kolkata',
+        }},
+        { cmd: 'TIME_PREFS_SET', payload: {
+          time_format: '12h', timezone: 'Asia/Kolkata',
+          unix_utc: Math.floor(Date.now() / 1000),
+        }},
+        { cmd: 'CONTENT_SOURCE_SET', payload: {
+          type: document.getElementById('quoteType').value,
+          interval_minutes: 1,
+        }},
+      ];
+    }
+
+    async function sendFullSetup() {
+      try {
+        const steps = setupSteps();
+        for (let i = 0; i < steps.length; i++) {
+          log('→ ' + steps[i].cmd);
+          await writeJson(steps[i]);
+          await sleep(i === 1 ? 8000 : 600);
+        }
+        log('Setup done — clock fetches weather & quotes on its own');
+        alert('Setup sent! Wait 30 seconds.\nOLED = weather\nTop LED = time + quotes');
+      } catch (e) {
+        log('Setup: ' + e.message);
+        alert(e.message);
+      }
+    }
+
+    async function sendQuoteToClock() {
+      try {
+        await writeJson({
+          cmd: 'CONTENT_SOURCE_SET',
+          payload: { type: document.getElementById('quoteType').value, interval_minutes: 1 },
+        });
+        log('Quote fetch command sent');
+        alert('Clock will fetch from Google Sheet and scroll on top LED.');
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    function meteoUrl() {
+      const lat = document.getElementById('lat').value;
+      const lon = document.getElementById('lon').value;
+      return 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon +
+        '&current=temperature_2m,relative_humidity_2m&daily=precipitation_probability_max&timezone=auto';
+    }
+
+    async function runApiTests() {
+      const box = document.getElementById('apiResult');
+      box.innerHTML = 'Testing…';
+      try {
+        const [w, q] = await Promise.all([
+          fetch(meteoUrl()).then(r => r.json()),
+          fetch(SHEET + '?type=' + encodeURIComponent(document.getElementById('quoteType').value)).then(r => r.json()),
+        ]);
+        lastQuote = q.content || q.quote || '';
+        box.innerHTML =
+          '<span class="ok">Both APIs OK</span><br>' +
+          'Temp: <b>' + w.current.temperature_2m + '°C</b> · Hum: <b>' + w.current.relative_humidity_2m + '%</b><br>' +
+          'Quote: <b>' + (lastQuote || '?').substring(0, 80) + '</b>';
+        log('API tests OK');
+      } catch (e) {
+        box.innerHTML = '<span class="bad">Failed: ' + e.message + '</span>';
+        log('API fail: ' + e.message);
+      }
+    }
+
+    if (/iPad|iPhone|iPod/.test(navigator.userAgent)) document.getElementById('iosWarn').hidden = false;
+    runApiTests();
+
+    // OTA links for this Netlify host (full HTTPS URLs for ESP32)
+    (function showOta() {
+      const origin = location.origin;
+      const verUrl = origin + '/version.json';
+      const binUrl = origin + '/frimware.bin';
+      document.getElementById('otaLinks').innerHTML =
+        'version.json:<br><code style="word-break:break-all">' + verUrl + '</code><br><br>' +
+        'frimware.bin:<br><code style="word-break:break-all">' + binUrl + '</code><br><br>' +
+        'ESP32 needs JSON like:<br><pre style="white-space:pre-wrap;margin:0">{' +
+        JSON.stringify({ version: '1.0.0', bin: binUrl }, null, 2) +
+        '</pre>';
+      document.getElementById('dlBin').href = binUrl;
+      // Keep version.json bin field absolute when opened from this host
+      fetch('/version.json').then(r => r.json()).then(v => {
+        if (v.bin && v.bin.indexOf('http') !== 0) {
+          log('Tip: after deploy, set version.json bin to ' + binUrl);
+        }
+      }).catch(() => {});
+    })();
+  </script>
+</body>
+</html>
