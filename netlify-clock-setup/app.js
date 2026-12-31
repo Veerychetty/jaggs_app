@@ -28,7 +28,10 @@ function toast(text, ok = true) {
   n.style.borderColor = ok ? '#6ee7b7' : '#fb7185';
 }
 function setConnected(on) {
-  el('connChip').textContent = on ? 'Connected · ' + (clockId || device?.name || 'clock') : 'Not connected';
+  const chip = el('connChip');
+  chip.textContent = on ? 'Connected' : 'Offline';
+  chip.classList.toggle('on', on);
+  el('bleChip').textContent = on ? 'Bluetooth connected' : 'Bluetooth ready';
   ['btnSetup', 'btnRefresh', 'btnMode', 'btnMatrix', 'btnBright', 'btnTime',
     'btnAlarmSave', 'btnAlarmDel', 'btnPushWeather', 'btnPushQuote'].forEach((id) => {
     el(id).disabled = !on;
@@ -237,8 +240,23 @@ async function refreshStatus() {
   el('statusGrid').innerHTML = rows.map(([k, v]) =>
     '<div><small>' + k + '</small>' + String(v) + '</div>').join('');
   if (p.mode) el('liveMode').value = p.mode;
-  if (p.display_mode) el('matrix').value = p.display_mode;
-  if (typeof p.brightness === 'number') el('brightness').value = p.brightness;
+  if (p.display_mode) {
+    el('matrix').value = p.display_mode;
+    selectFace(p.display_mode);
+  }
+  if (typeof p.brightness === 'number') {
+    el('brightness').value = p.brightness;
+    el('brightVal').textContent = p.brightness;
+  }
+  el('deviceName').textContent = p.name || clockId || 'JAGGS Clock';
+  el('modeChip').textContent = p.mode || setupStatus.mode || 'Mode —';
+  el('wifiChip').textContent = wifi.connected || setupStatus.wifi_connected
+    ? (setupStatus.connected_ssid || 'Wi-Fi online')
+    : 'Wi-Fi off';
+  if (p.weather?.valid) {
+    el('clockWeather').textContent = p.weather.temperature + '°C on clock';
+  }
+  if (p.city) el('weatherCity').textContent = p.city;
 }
 
 async function sendSetup() {
@@ -297,9 +315,21 @@ function alarmLabel(row, i) {
 async function refreshAlarms() {
   const ack = await request('ALARM_LIST_GET');
   const rows = ack.payload?.alarms || [];
-  el('alarmList').textContent = rows.length
-    ? rows.map((row, i) => alarmLabel(row, i)).join('  ·  ')
-    : 'No alarm rows returned';
+  el('alarmList').textContent = rows.length ? 'Tap an alarm to edit it.' : 'No alarm rows returned';
+  el('alarmCards').innerHTML = rows.map((row, i) => {
+    const time = String(row[0]).padStart(2, '0') + ':' + String(row[1]).padStart(2, '0');
+    const days = row[2] === 62 ? 'Weekdays' : row[2] === 65 ? 'Weekends' : 'Every day';
+    const on = row[3] ? 'On clock' : 'Off';
+    const active = Number(el('alarmId').value) === i ? ' active' : '';
+    return '<button type="button" class="alarm-card' + active + '" data-alarm="' + i + '"><strong>' +
+      time + '</strong>Alarm ' + (i + 1) + ' · ' + days + ' · ' + on + '</button>';
+  }).join('');
+  el('alarmCards').querySelectorAll('[data-alarm]').forEach((btn) => {
+    btn.onclick = () => {
+      el('alarmId').value = btn.dataset.alarm;
+      refreshAlarms().catch(() => {});
+    };
+  });
   const current = rows[Number(el('alarmId').value)];
   if (current) {
     el('alarmHour').value = current[0];
@@ -361,6 +391,10 @@ async function fetchWeather() {
     ['Sky', c.condition],
     ['Source', key ? 'customer Open-Meteo' : 'free Open-Meteo'],
   ].map(([k, v]) => '<div><small>' + k + '</small>' + v + '</div>').join('');
+  el('weatherTemp').textContent = Math.round(c.temperature) + '°';
+  el('weatherSky').textContent = c.condition + ' · rain ' + c.rain_probability + '%';
+  el('weatherCity').textContent = el('city').value || 'Saved location';
+  el('clockWeather').textContent = Math.round(c.temperature) + '° · ' + c.condition;
   return lastWeather;
 }
 
@@ -403,14 +437,76 @@ function startCompanionLoop() {
   }, 10 * 60 * 1000);
 }
 
-document.querySelectorAll('.tabs button').forEach((btn) => {
-  btn.onclick = () => {
-    document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('active', b === btn));
-    document.querySelectorAll('[data-panel]').forEach((p) => {
-      p.classList.toggle('hidden', p.getAttribute('data-panel') !== btn.dataset.tab);
-    });
-  };
+const PAGES = ['clock', 'faces', 'alarms', 'weather', 'settings'];
+let pageIndex = 0;
+let setupStep = 0;
+
+function showPage(name) {
+  pageIndex = Math.max(0, PAGES.indexOf(name));
+  document.querySelectorAll('.page').forEach((p) => {
+    p.classList.toggle('active', p.dataset.page === PAGES[pageIndex]);
+  });
+  document.querySelectorAll('#tabbar button').forEach((b) => {
+    b.classList.toggle('active', b.dataset.goto === PAGES[pageIndex]);
+  });
+  const page = document.querySelector('.page.active');
+  el('pageTitle').textContent = page?.dataset.title || 'My Clock';
+  el('dots').innerHTML = PAGES.map((_, i) => '<span class="' + (i === pageIndex ? 'on' : '') + '"></span>').join('');
+  window.scrollTo(0, 0);
+}
+
+function showSetup(step) {
+  setupStep = Math.max(0, Math.min(3, step));
+  document.querySelectorAll('.mini-tab').forEach((b) => {
+    b.classList.toggle('active', Number(b.dataset.setup) === setupStep);
+  });
+  document.querySelectorAll('[data-setup-panel]').forEach((p) => {
+    p.classList.toggle('hidden', Number(p.dataset.setupPanel) !== setupStep);
+  });
+  el('setupPrev').disabled = setupStep === 0;
+  el('setupNext').textContent = setupStep === 3 ? 'Done' : 'Next';
+}
+
+function selectFace(mode) {
+  el('matrix').value = mode;
+  document.querySelectorAll('.face-card').forEach((b) => {
+    b.classList.toggle('active', b.dataset.face === mode);
+  });
+  const labels = { clock: 'Digital', weather: 'Weather', quote: 'Quotes', date: 'Date', emoji: 'Emoji', both: 'Auto' };
+  el('faceLabel').textContent = labels[mode] || 'Digital';
+}
+
+function tickClock() {
+  const now = new Date();
+  el('clockTime').textContent = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+}
+
+document.querySelectorAll('[data-goto]').forEach((btn) => {
+  btn.onclick = () => showPage(btn.dataset.goto);
 });
+document.querySelectorAll('.face-card').forEach((btn) => {
+  btn.onclick = () => selectFace(btn.dataset.face);
+});
+document.querySelectorAll('.mini-tab').forEach((btn) => {
+  btn.onclick = () => showSetup(Number(btn.dataset.setup));
+});
+el('setupPrev').onclick = () => showSetup(setupStep - 1);
+el('setupNext').onclick = () => showSetup(setupStep === 3 ? 0 : setupStep + 1);
+el('brightness').oninput = () => { el('brightVal').textContent = el('brightness').value; };
+
+let touchX = 0;
+el('pager').addEventListener('touchstart', (e) => { touchX = e.changedTouches[0].clientX; }, { passive: true });
+el('pager').addEventListener('touchend', (e) => {
+  const dx = e.changedTouches[0].clientX - touchX;
+  if (Math.abs(dx) < 60) return;
+  if (dx < 0 && pageIndex < PAGES.length - 1) showPage(PAGES[pageIndex + 1]);
+  if (dx > 0 && pageIndex > 0) showPage(PAGES[pageIndex - 1]);
+}, { passive: true });
+
+showPage('clock');
+showSetup(0);
+tickClock();
+setInterval(tickClock, 1000);
 
 el('btnConnect').onclick = () => connectBle().catch((e) => { toast(e.message, false); log(e.message); });
 el('btnDisconnect').onclick = () => disconnectBle();
