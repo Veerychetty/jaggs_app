@@ -558,3 +558,23 @@ if (/iPad|iPhone|iPod/.test(navigator.userAgent)) el('iosWarn').classList.remove
 if (!navigator.bluetooth) el('bleWarn').classList.remove('hidden');
 loadSaved();
 fetchWeather().catch((e) => log('Open-Meteo preview: ' + e.message));
+
+let installEvent = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installEvent = e;
+  el('btnInstall').classList.remove('hidden');
+});
+el('btnInstall').onclick = async () => {
+  if (!installEvent) {
+    toast('Use Chrome menu → Install app, or Add to Home screen');
+    return;
+  }
+  installEvent.prompt();
+  await installEvent.userChoice;
+  installEvent = null;
+  el('btnInstall').classList.add('hidden');
+};
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch((e) => log('Install support: ' + e.message));
+}
