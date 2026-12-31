@@ -578,3 +578,12 @@ el('btnInstall').onclick = async () => {
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch((e) => log('Install support: ' + e.message));
 }
+
+function liftNavForNetlifyBadge() {
+  const badge = document.getElementById('nl-badge-frame') ||
+    document.querySelector('iframe[id*="nl-badge"], iframe[src*="netlify"]');
+  const hosted = /(^|\.)netlify\.app$/i.test(location.hostname) || !!badge;
+  document.documentElement.style.setProperty('--overlay-gap', hosted || badge ? '76px' : '0px');
+}
+liftNavForNetlifyBadge();
+new MutationObserver(liftNavForNetlifyBadge).observe(document.documentElement, { childList: true, subtree: true });

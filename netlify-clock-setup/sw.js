@@ -1,4 +1,4 @@
-const CACHE = 'jaggs-clock-v1';
+const CACHE = 'jaggs-clock-v2';
 const ASSETS = [
   '/',
   '/index.html',

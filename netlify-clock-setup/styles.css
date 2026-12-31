@@ -1,4 +1,5 @@
 :root {
+  --overlay-gap: 0px;
   --bg: #f7f4ef;
   --card: #ffffff;
   --muted: #efebe4;
@@ -23,7 +24,7 @@ body {
   max-width: 430px;
   margin: 0 auto;
   min-height: 100dvh;
-  padding: 18px 18px 108px;
+  padding: 18px 18px calc(120px + var(--overlay-gap) + env(safe-area-inset-bottom));
   position: relative;
 }
 .topbar {
@@ -271,7 +272,7 @@ button:disabled { opacity: 0.45; }
 .tabbar {
   position: fixed;
   left: 50%;
-  bottom: 0;
+  bottom: var(--overlay-gap);
   transform: translateX(-50%);
   width: min(430px, 100%);
   display: grid;
@@ -280,6 +281,7 @@ button:disabled { opacity: 0.45; }
   background: #fff;
   border-top: 1px solid var(--line);
   padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
+  z-index: 4;
 }
 .tabbar button {
   margin: 0;
@@ -309,7 +311,7 @@ button:disabled { opacity: 0.45; }
 #toast {
   position: fixed;
   left: 50%;
-  bottom: 84px;
+  bottom: calc(84px + var(--overlay-gap));
   transform: translateX(-50%);
   width: min(390px, calc(100% - 32px));
   display: none;
