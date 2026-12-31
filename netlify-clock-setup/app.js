@@ -27,11 +27,14 @@ function toast(text, ok = true) {
   n.style.display = 'block';
   n.style.borderColor = ok ? '#6ee7b7' : '#fb7185';
 }
+function icon(name) {
+  return '<svg><use href="#i-' + name + '"/></svg>';
+}
 function setConnected(on) {
   const chip = el('connChip');
-  chip.textContent = on ? 'Connected' : 'Offline';
+  chip.innerHTML = icon('bt') + '<span>' + (on ? 'Connected' : 'Offline') + '</span>';
   chip.classList.toggle('on', on);
-  el('bleChip').textContent = on ? 'Bluetooth connected' : 'Bluetooth ready';
+  el('bleChip').innerHTML = icon('bt') + (on ? 'Bluetooth connected' : 'Bluetooth ready');
   ['btnSetup', 'btnRefresh', 'btnMode', 'btnMatrix', 'btnBright', 'btnTime',
     'btnAlarmSave', 'btnAlarmDel', 'btnPushWeather', 'btnPushQuote'].forEach((id) => {
     el(id).disabled = !on;
@@ -228,17 +231,17 @@ async function refreshStatus() {
   const p = status.payload || {};
   const wifi = p.wifi || {};
   const rows = [
-    ['Clock', p.clock_id || clockId || '—'],
-    ['Mode', p.mode || setupStatus.mode || '—'],
-    ['Wi-Fi', wifi.connected || setupStatus.wifi_connected ? (setupStatus.connected_ssid || wifi.ip || 'connected') : 'disconnected'],
-    ['City', p.city || '—'],
-    ['Weather key', setupStatus.has_open_meteo_key ? 'saved' : 'missing'],
-    ['Weather every', (setupStatus.weather_interval_min || 10) + ' min'],
-    ['Temp', p.weather?.valid ? p.weather.temperature + '°C' : 'no reading'],
-    ['Name', p.name || '—'],
+    ['clock', 'Clock', p.clock_id || clockId || '—'],
+    ['spark', 'Mode', p.mode || setupStatus.mode || '—'],
+    ['wifi', 'Wi-Fi', wifi.connected || setupStatus.wifi_connected ? (setupStatus.connected_ssid || wifi.ip || 'connected') : 'disconnected'],
+    ['pin', 'City', p.city || '—'],
+    ['key', 'Weather key', setupStatus.has_open_meteo_key ? 'saved' : 'missing'],
+    ['cloud', 'Weather every', (setupStatus.weather_interval_min || 10) + ' min'],
+    ['sun', 'Temp', p.weather?.valid ? p.weather.temperature + '°C' : 'no reading'],
+    ['smile', 'Name', p.name || '—'],
   ];
-  el('statusGrid').innerHTML = rows.map(([k, v]) =>
-    '<div><small>' + k + '</small>' + String(v) + '</div>').join('');
+  el('statusGrid').innerHTML = rows.map(([ic, k, v]) =>
+    '<div><span class="mini">' + icon(ic) + '</span><small>' + k + '</small>' + String(v) + '</div>').join('');
   if (p.mode) el('liveMode').value = p.mode;
   if (p.display_mode) {
     el('matrix').value = p.display_mode;
@@ -249,10 +252,10 @@ async function refreshStatus() {
     el('brightVal').textContent = p.brightness;
   }
   el('deviceName').textContent = p.name || clockId || 'JAGGS Clock';
-  el('modeChip').textContent = p.mode || setupStatus.mode || 'Mode —';
-  el('wifiChip').textContent = wifi.connected || setupStatus.wifi_connected
+  el('modeChip').innerHTML = icon('spark') + (p.mode || setupStatus.mode || 'Mode —');
+  el('wifiChip').innerHTML = icon('wifi') + (wifi.connected || setupStatus.wifi_connected
     ? (setupStatus.connected_ssid || 'Wi-Fi online')
-    : 'Wi-Fi off';
+    : 'Wi-Fi off');
   if (p.weather?.valid) {
     el('clockWeather').textContent = p.weather.temperature + '°C on clock';
   }
@@ -321,8 +324,8 @@ async function refreshAlarms() {
     const days = row[2] === 62 ? 'Weekdays' : row[2] === 65 ? 'Weekends' : 'Every day';
     const on = row[3] ? 'On clock' : 'Off';
     const active = Number(el('alarmId').value) === i ? ' active' : '';
-    return '<button type="button" class="alarm-card' + active + '" data-alarm="' + i + '"><strong>' +
-      time + '</strong>Alarm ' + (i + 1) + ' · ' + days + ' · ' + on + '</button>';
+    return '<button type="button" class="alarm-card' + active + '" data-alarm="' + i + '"><span class="ico">' +
+      icon('alarm') + '</span><span><strong>' + time + '</strong>Alarm ' + (i + 1) + ' · ' + days + ' · ' + on + '</span></button>';
   }).join('');
   el('alarmCards').querySelectorAll('[data-alarm]').forEach((btn) => {
     btn.onclick = () => {
@@ -384,13 +387,16 @@ async function fetchWeather() {
   };
   const c = lastWeather.current;
   el('weatherGrid').innerHTML = [
-    ['Temp', c.temperature + '°C'],
-    ['Feels', c.feels_like + '°C'],
-    ['Humidity', c.humidity + '%'],
-    ['Rain', c.rain_probability + '%'],
-    ['Sky', c.condition],
-    ['Source', key ? 'customer Open-Meteo' : 'free Open-Meteo'],
-  ].map(([k, v]) => '<div><small>' + k + '</small>' + v + '</div>').join('');
+    ['sun', 'Temp', c.temperature + '°C'],
+    ['spark', 'Feels', c.feels_like + '°C'],
+    ['drop', 'Humidity', c.humidity + '%'],
+    ['rain', 'Rain', c.rain_probability + '%'],
+    ['cloud', 'Sky', c.condition],
+    ['wind', 'Source', key ? 'customer Open-Meteo' : 'free Open-Meteo'],
+  ].map(([ic, k, v]) => '<div><span class="mini">' + icon(ic) + '</span><small>' + k + '</small>' + v + '</div>').join('');
+  const skyIcon = c.condition === 'Clear' ? 'sun' : c.condition === 'Storm' ? 'storm' :
+    ['Rain', 'Drizzle', 'Showers'].includes(c.condition) ? 'rain' : 'cloud';
+  el('weatherIcon').innerHTML = icon(skyIcon);
   el('weatherTemp').textContent = Math.round(c.temperature) + '°';
   el('weatherSky').textContent = c.condition + ' · rain ' + c.rain_probability + '%';
   el('weatherCity').textContent = el('city').value || 'Saved location';
